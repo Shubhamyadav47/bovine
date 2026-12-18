@@ -1,0 +1,132 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Bovine Skeleton 3D Atlas</title>
+<meta name="claude:search" content="Interactive 3D cattle skeleton atlas for veterinary students. Rotate, zoom and tap bones to see their names, location and function; includes a searchable learning list and a quiz. Dark and light themes. Uses a simplified, temporary procedural skeleton, similar to an anatomy atlas or bone quiz app.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+:root{--bg:#e9edf1;--bg2:#fff;--pn:#fff;--tx:#18212b;--mu:#667585;--ac:#e8590c;--bd:#d5dce3;--ok:#1f9d55;--no:#d64545;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1319;--bg2:#222c38;--pn:#171e26;--tx:#e6ebf0;--mu:#8d9aa8;--bd:#2b3643}}
+:root[data-theme="dark"]{--bg:#0e1319;--bg2:#222c38;--pn:#171e26;--tx:#e6ebf0;--mu:#8d9aa8;--bd:#2b3643}
+html,body{height:100%;margin:0}*{box-sizing:border-box}[hidden]{display:none!important}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--pn);border-bottom:1px solid var(--bd)}
+header b{flex:1;font-size:16px;white-space:nowrap}
+button{font:inherit;color:var(--tx);background:var(--bg2);border:1px solid var(--bd);border-radius:8px;padding:6px 10px;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--ac)}button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+nav{display:flex;gap:4px}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+#vw{flex:1;min-height:0;position:relative;background:radial-gradient(circle at 50% 40%,var(--bg2),var(--bg))}
+#c{width:100%;height:100%;display:block;touch-action:none}
+#bar{position:absolute;left:8px;right:8px;top:8px;display:flex;flex-wrap:wrap;gap:4px}
+#bar button{padding:4px 9px;font-size:13px;opacity:.92}
+#hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--mu);pointer-events:none}
+#pn{background:var(--pn);border-top:1px solid var(--bd);display:flex;flex-direction:column;height:44%}
+#pn.col{height:auto}#pn.col #pb{display:none}
+#ph{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;font-weight:600}
+#pb{overflow:auto;padding:0 14px 14px;flex:1}
+h2{margin:2px 0 0;font-size:21px}h4{margin:12px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu)}p{margin:2px 0}.mu{color:var(--mu)}
+.tags span{display:inline-block;background:var(--bg2);border:1px solid var(--bd);border-radius:20px;padding:1px 10px;font-size:12px;margin:6px 4px 0 0}
+input{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--bg2);color:var(--tx);font:inherit;margin:4px 0 8px}
+.row{display:flex;gap:6px;margin-bottom:8px}.row button{flex:1}
+#ls{max-height:30vh;overflow:auto;border:1px solid var(--bd);border-radius:8px;margin:8px 0}
+#ls h5{margin:0;padding:4px 10px;background:var(--bg2);font-size:12px;color:var(--mu);position:sticky;top:0}
+#ls button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:6px 12px}#ls button.on{background:var(--ac);color:#fff}
+.chip{padding:3px 10px;font-size:13px;border-radius:20px;margin:3px 3px 0 0}.opt{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px}.opt.ok{background:var(--ok);color:#fff}.opt.no{background:var(--no);color:#fff}
+.big{font-size:22px;font-weight:700;margin:4px 0}.fb{margin-top:8px;padding:10px;border-radius:8px;background:var(--bg2)}
+#md{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+#md div{background:var(--pn);max-width:480px;max-height:85%;overflow:auto;padding:16px;border-radius:12px}
+@media(min-width:800px){main{flex-direction:row}#pn{height:auto;width:360px;border-top:0;border-left:1px solid var(--bd)}#tg{display:none}#pn.col #pb{display:block}#ls{max-height:38vh}}
+</style></head><body>
+<header><b>🦴 Bovine Skeleton 3D</b><nav id="tabs"><button data-m="x" class="on">Explore</button><button data-m="l">Learn</button><button data-m="q">Quiz</button></nav><button id="th" title="Dark / light">◐</button><button id="ab" title="About">ⓘ</button></header>
+<main><div id="vw"><canvas id="c"></canvas>
+<div id="bar"><button data-v="front">Front</button><button data-v="back">Back</button><button data-v="left">Left</button><button data-v="right">Right</button><button data-v="top">Top</button><button data-v="bottom">Bottom</button><button id="jt" class="on">Joints</button><button data-v="reset">⟲ Reset</button></div>
+<div id="hint">Drag: rotate · Pinch/scroll: zoom · Right-drag/2 fingers: pan · Tap a bone</div></div>
+<aside id="pn"><div id="ph"><span>Bone details</span><button id="tg">▾</button></div><div id="pb">
+<section id="sl" hidden><input id="q" placeholder="Search bones (e.g. femur, rib 5, atlas)…" autocomplete="off"><div class="row"><button id="pv">◀ Previous</button><button id="nx">Next ▶</button></div><div id="ls"></div></section>
+<section id="si"></section><section id="sq" hidden></section></div></aside></main>
+<div id="md" hidden><div><h2>About this model</h2><p><b>Temporary simplified skeleton.</b> Every bone is a separate, named, selectable mesh, but the shapes are generated in code from lofted, curved, slightly irregular meshes (flared bone ends, vertebral arches, pelvic rings, curved ribs). The shapes are recognizable but <b>not</b> a scientifically accurate scan.</p>
+<h4>Simplified or missing</h4><p>• Bone shapes, sizes, ridges and joint angles are approximate (no articular surface detail).<br>• Skull is built from 10 shaped parts; no teeth, sinuses, hyoid, or foramina.<br>• Fibula shown only as the lateral malleolus; vestigial metacarpal V, sesamoids and the dewclaw digits are omitted.<br>• Tarsal I (fused or absent), carpal I, costal cartilages and the ligamentum nuchae are omitted.<br>• Paired bones are selected together (e.g. both femurs highlight).<br>• Digit phalanges: one entry covers the same phalanx of all digits.<br>• Joints are approximate marker positions (24 named joints); intervertebral discs other than the lumbosacral are not marked.<br>• Count: 7 C, 13 T, 6 L, sacrum (5 fused), 18 Cd, 13 rib pairs.</p>
+<h4>Upgrading</h4><p>Bones are defined in one data table (<code>E</code>) keyed by id. To use a real GLB, name each mesh with its bone id and load it into <code>root</code>; selection, search and quiz will work unchanged.</p><button id="cl">Close</button></div></div>
+<script>
+const $=s=>document.querySelector(s),V=(x,y,z)=>new THREE.Vector3(x,y,z),BONE=0xe9dfc8,ACC=0xe8590c;
+const R=n=>['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII'][n];
+const cv=$('#c'),vw=$('#vw'),rd=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));
+const scn=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.02,50),ct=new THREE.OrbitControls(cam,cv);
+ct.enableDamping=true;ct.minDistance=.12;ct.maxDistance=8;ct.screenSpacePanning=true;
+scn.add(new THREE.HemisphereLight(0xffffff,0x778899,.85));
+[[2,3,3,.7],[-2,2,-3,.7],[0,-3,0,.35]].forEach(a=>{const l=new THREE.DirectionalLight(0xffffff,a[3]);l.position.set(a[0],a[1],a[2]);scn.add(l)});
+const root=new THREE.Group();scn.add(root);let dirty=1,anim=null;ct.addEventListener('change',()=>dirty=1);ct.addEventListener('start',()=>anim=null);
+/* ---------- bone data (E) ---------- */
+const B={},list=[],ms=[],sph=new THREE.SphereGeometry(1,14,10);
+function def(id,name,sci,grp,cat,loc,fn){list.push(B[id]={id,name,sci,grp,cat,loc,fn,meshes:[],base:BONE,mat:new THREE.MeshStandardMaterial({color:BONE,roughness:.8,metalness:0,side:THREE.DoubleSide})})}
+const E=[
+['sk_occ','Occipital bone','Os occipitale','Skull','Irregular','Back (caudal) base of the skull around the foramen magnum.','Forms the back of the braincase; its condyles join the atlas; the spinal cord leaves through the foramen magnum.'],
+['sk_par','Parietal bone','Os parietale','Skull','Flat','Roof of the braincase, between frontal and occipital (poll area).','Protects the brain.'],
+['sk_fro','Frontal bone','Os frontale','Skull','Flat','Forehead between the eyes; carries the horn cores.','Protects the brain; its cornual processes support the horns; holds the frontal sinus.'],
+['sk_tem','Temporal bone','Os temporale','Skull','Irregular','Side of the braincase, behind the eye socket.','Houses the ear structures and forms the jaw joint with the mandible.'],
+['sk_nas','Nasal bone','Os nasale','Skull','Flat','Roof of the nose, from forehead to nostrils.','Protects the nasal cavity and supports the external nose.'],
+['sk_inc','Incisive bone (premaxilla)','Os incisivum','Skull','Irregular','Front tip of the upper jaw.','Cattle have no upper incisors: this bone carries the dental pad the lower incisors bite against.'],
+['sk_max','Maxilla','Maxilla','Skull','Irregular','Upper jaw, behind the incisive bone.','Holds the upper cheek teeth; forms the hard palate and the maxillary sinus.'],
+['sk_zyg','Zygomatic bone','Os zygomaticum','Skull','Irregular','Cheek bone; lower rim of the eye socket.','Forms the zygomatic arch and part of the orbit.'],
+['sk_lac','Lacrimal bone','Os lacrimale','Skull','Flat','Front rim of the eye socket.','Forms the front orbit wall; carries the tear duct canal.'],
+['sk_man','Mandible','Mandibula','Skull','Irregular','Lower jaw.','Holds lower incisors and cheek teeth; moves sideways to grind feed when chewing the cud.'],
+['S','Sacrum','Os sacrum','Sacrum','Irregular','Between the last lumbar vertebra and the tail, between the pelvic bones.','Five fused vertebrae joining the spine to the pelvis; transfers hindlimb thrust to the trunk.'],
+['st_man','Manubrium sterni','Manubrium sterni','Sternum','Irregular','Front end of the breastbone, between the forelimbs.','Cranial end of the sternum; the first ribs attach here.'],
+['st_bod','Sternebrae (body of sternum)','Corpus sterni','Sternum','Irregular','Floor of the chest.','Series of bones forming the chest floor; ribs 2–8 join by cartilage; supports the heart.'],
+['st_xip','Xiphoid process','Processus xiphoideus','Sternum','Irregular','Rear end of the breastbone.','Caudal sternum tip; anchors the abdominal wall muscles.'],
+['sc','Scapula','Scapula','Scapula','Flat','Over the first ribs, from the withers to the shoulder joint.','Shoulder blade; cattle have no collarbone, so the forelimb joins the trunk only by muscle. Its spine divides the blade.'],
+['hu','Humerus','Humerus','Humerus','Long','Arm, between shoulder and elbow.','Forms the shoulder and elbow joints; origin of many forelimb muscles.'],
+['ra','Radius','Radius','Radius & ulna','Long','Forearm, front; main weight-bearing bone.','Carries most of the forelimb load to the carpus (knee).'],
+['ul','Ulna','Ulna','Radius & ulna','Long','Forearm, behind the radius.','Its olecranon is the point of the elbow, the lever for the triceps; fused to the radius in adults.'],
+['c_rad','Radial carpal bone','Os carpi radiale','Carpals','Short','Carpus (knee), proximal row, inner side.','Joins the radius; shock absorption.'],
+['c_int','Intermediate carpal bone','Os carpi intermedium','Carpals','Short','Carpus, proximal row, middle.','Joins the radius; shock absorption.'],
+['c_uln','Ulnar carpal bone','Os carpi ulnare','Carpals','Short','Carpus, proximal row, outer side.','Joins the ulna and accessory carpal.'],
+['c_acc','Accessory carpal bone','Os carpi accessorium','Carpals','Short','Back of the carpus.','Projects backward as a lever for flexor muscles.'],
+['c_23','Fused carpal bones II + III','Os carpale II et III','Carpals','Short','Carpus, distal row, inner side.','Fused in cattle; passes weight to the cannon bone.'],
+['c_4','Fourth carpal bone','Os carpale IV','Carpals','Short','Carpus, distal row, outer side.','Passes weight to the cannon bone.'],
+['mc','Metacarpal III + IV (front cannon bone)','Os metacarpale III et IV','Metacarpals','Long','Between the carpus and the fetlock.','Fused into one cannon bone that supports both digits.'],
+['fp1','Proximal phalanx (P1, long pastern)','Phalanx proximalis','Fore phalanges','Long','Forelimb digits, between fetlock and pastern joint.','First digit bone; cattle walk on two main digits (III and IV).'],
+['fp2','Middle phalanx (P2, short pastern)','Phalanx media','Fore phalanges','Short','Forelimb digits, in the pastern.','Middle digit bone, forms the pastern joint.'],
+['fp3','Distal phalanx (P3, coffin bone)','Phalanx distalis','Fore phalanges','Irregular','Forelimb digits, inside the hoof.','Shaped like the hoof; carries the weight on the ground.'],
+['il','Ilium','Os ilium','Pelvis','Flat','Upper, front part of the pelvis (hip and hook bone).','Joins the sacrum; its tuber coxae is the hook bone; part of the hip socket.'],
+['is','Ischium','Os ischium','Pelvis','Flat','Rear part of the pelvis (pin bone).','Forms the pin bone (tuber ischiadicum) and part of the hip socket.'],
+['pu','Pubis','Os pubis','Pelvis','Flat','Floor of the pelvis, front part.','Forms the front of the pelvic floor and hip socket.'],
+['fe','Femur','Femur','Femur','Long','Thigh, between hip and stifle.','Longest, strongest hindlimb bone; forms the hip and stifle joints.'],
+['pa','Patella','Patella','Patella','Sesamoid','In front of the stifle joint.','Largest sesamoid bone; guides the quadriceps tendon over the stifle.'],
+['ti','Tibia','Tibia','Tibia & fibula','Long','Leg (gaskin), between stifle and hock.','Main weight-bearing bone below the stifle.'],
+['fi','Fibula (vestigial, lateral malleolus)','Fibula; os malleolare','Tibia & fibula','Long (reduced)','Outer side of the hock.','Only the lower end remains in cattle, as the lateral malleolus.'],
+['t_tal','Talus (astragalus)','Talus','Tarsals','Short','Hock, top, joins the tibia.','Pulley-shaped bone for hock bending and stretching.'],
+['t_cal','Calcaneus','Calcaneus','Tarsals','Short','Back of the hock.','Point of the hock; lever for the Achilles (calcanean) tendon.'],
+['t_cq','Fused central + fourth tarsal','Os tarsi centrale et quartum','Tarsals','Short','Hock, lower outer side.','Passes weight to the cannon bone.'],
+['t_23','Fused second + third tarsal','Os tarsale II et III','Tarsals','Short','Hock, lower inner side.','Passes weight to the cannon bone.'],
+['mt','Metatarsal III + IV (hind cannon bone)','Os metatarsale III et IV','Metatarsals','Long','Between the hock and the fetlock.','Fused cannon bone; longer and more slender than the front one.'],
+['hp1','Proximal phalanx (P1, long pastern)','Phalanx proximalis','Hind phalanges','Long','Hindlimb digits, between fetlock and pastern joint.','First digit bone of the hind foot.'],
+['hp2','Middle phalanx (P2, short pastern)','Phalanx media','Hind phalanges','Short','Hindlimb digits, in the pastern.','Middle digit bone of the hind foot.'],
+['hp3','Distal phalanx (P3, coffin bone)','Phalanx distalis','Hind phalanges','Irregular','Hindlimb digits, inside the hoof.','Shaped like the hoof; carries the weight on the ground.']];
+const TIP={Joints:'Teal markers show joints. Tap one to see which bones meet there; use the Joints button to hide them.',Skull:'Start at the poll (horns) and work forward: occipital, parietal, frontal, nasal, incisive.',Ribs:'Cattle have 13 pairs. Ribs 1–8 reach the sternum; 9–13 do not.',Carpals:'Knee of the cow = carpus (6 bones). Hock = tarsus, at the back.',Metacarpals:'Cannon bones are fused III+IV: that is why cattle are cloven-hoofed.',Pelvis:'Hook bone = ilium; pin bone = ischium.'};
+const pre=(g,a)=>{for(const e of E)if(e[3]===g)def(...e)};
+['Skull'].forEach(g=>pre(g));
+for(let i=0;i<7;i++){const n=i+1;def('C'+n,i?i==1?'Axis (C2)':'Cervical vertebra '+n+' (C'+n+')':'Atlas (C1)',['Atlas; vertebra cervicalis I','Axis; vertebra cervicalis II'][i]||'Vertebra cervicalis '+R(n),'Cervical','Irregular','Neck, number '+n+' of 7 counting from the skull.',i?i==1?'Its dens is a pivot so the head can turn.':'Supports and moves the head and neck; cattle always have 7.':'Winged ring carrying the skull; allows nodding.')}
+for(let j=0;j<13;j++){const n=j+1;def('T'+n,'Thoracic vertebra '+n+' (T'+n+')','Vertebra thoracica '+R(n),'Thoracic','Irregular','Back, behind the neck; carries rib '+n+'.','Bears a rib; tall spinous processes (T3–T6) form the withers.')}
+for(let k=0;k<6;k++){const n=k+1;def('L'+n,'Lumbar vertebra '+n+' (L'+n+')','Vertebra lumbalis '+R(n),'Lumbar','Irregular','Loin, between ribs and pelvis (cattle have 6).','Long flat transverse processes anchor the loin muscles and carry the belly.')}
+pre('Sacrum');
+for(let c=0;c<18;c++){const n=c+1;def('Cd'+n,'Caudal vertebra '+n+' (Cd'+n+')','Vertebra caudalis '+R(n),'Caudal','Irregular','Tail, number '+n+' of about 18 (varies).','Moves the tail; vertebrae shrink toward the tip.')}
+for(let n=1;n<=13;n++)def('R'+n,'Rib '+n,'Costa '+R(n),'Ribs','Long (curved)',n<=8?'Sternal (true) rib: reaches the sternum by cartilage.':n<13?'Asternal rib: joins the costal arch by cartilage.':'Last rib: floating, not attached to the arch.','Protects heart and lungs; moves in breathing.');
+['Sternum','Scapula','Humerus','Radius & ulna','Carpals','Metacarpals','Fore phalanges','Pelvis','Femur','Patella','Tibia & fibula','Tarsals','Metatarsals','Hind phalanges'].forEach(g=>pre(g));
+/* ---------- geometry (lofted, organic) ---------- */
+const Z=V(0,0,1),Y=V(0,1,0),X=V(1,0,0);
+function add(id,m){m.userData.id=id;B[id].meshes.push(m);ms.push(m);root.add(m)}
+function seg(id,a,b,r0,r1){loft(id,[a,b],[[0,r0,r0],[1,r1,r1]],Z,4)}
+function loft(id,pts,pf,ref=Z,N=14,am=.06){const cu=new THREE.CatmullRomCurve3(pts),pos=[],ix=[],RD=10;
+for(let i=0;i<=N;i++){const t=.5-.5*Math.cos(Math.PI*i/N),c=cu.getPoint(t),tg=cu.getTangent(t),sd=ref.clone().addScaledVector(tg,-ref.dot(tg)).normalize(),ot=new THREE.Vector3().crossVectors(tg,sd);
+let j=1;while(j<pf.length-1&&t>pf[j][0])j++;const A=pf[j-1],Bq=pf[j],u=Math.min(1,Math.max(0,(t-A[0])/(Bq[0]-A[0]))),s=u*u*(3-2*u),wa=A[1]+(Bq[1]-A[1])*s,wb=A[2]+(Bq[2]-A[2])*s;
+const cap=Math.min(Math.sqrt(1-Math.pow(1-Math.min(1,t/.09),2)),Math.sqrt(1-Math.pow(1-Math.min(1,(1-t)/.09),2)));
+for(let k=0;k<RD;k++){const a=k/RD*6.2832,nz=1+am*Math.sin(t*23+a*3)*Math.cos(a*2-t*11);pos.push(c.x+(sd.x*Math.cos(a)*wa+ot.x*Math.sin(a)*wb)*cap*nz,c.y+(sd.y*Math.cos(a)*wa+ot.y*Math.sin(a)*wb)*cap*nz,c.z+(sd.z*Math.cos(a)*wa+ot.z*Math.sin(a)*wb)*cap*nz)}}
+for(let i=0;i<N;i++)for(let k=0;k<RD;k++){const a=i*RD+k,b=i*RD+(k+1)%RD;ix.push(a,a+RD,b,b,a+RD,b+RD)}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();add(id,new THREE.Mesh(g,B[id].mat))}
+function blob(id,p,x,y,z,rz=0){const g=sph.clone(),q=g.attributes.position;for(let i=0;i<q.count;i++){const a=q.getX(i),b=q.getY(i),c=q.getZ(i),n=1+.08*Math.sin(a*5+b*3)*Math.cos(c*6-a*2);q.setXYZ(i,a*n,b*n,c*n)}g.computeVertexNormals();const m=new THREE.Mesh(g,B[id].mat);m.scale.set(x,y,z);m.position.copy(p);m.rotation.z=rz;add(id,m)}
+function ring(id,p,r,t,rx,ry){const m=new THREE.Mesh(new THREE.TorusGeometry(r,t,6,16),B[id].mat);m.position.copy(p);m.rotation.set(rx,ry,0);add(id,m)}
+/* vertebra: body + arch (with foramen) + spinous + transverse; k: 0 cervical,1 thoracic,2 lumbar,3 caudal,4 atlas */
+function vert(id,x,y,len,r,sh,tw,k=0){const h=len/2;loft(id,[V(x+h,y,0),V(x-h,y,0)],[[0,r*1.05,r*.9],[.5,r*.85,r*.72],[1,r*1.12,r*.92]],Z,8,.04);
+if(k<3||k==4){const a=new THREE.Mesh(new THREE.TorusGeometry(r*.62,r*.2,6,10,Math.PI),B[id].mat);a.rotation.y=Math.PI/2;a.position.set(x,y+r*.8,0);add(id,a)}
+if(sh)loft(id,[V(x,y+r*1.4,0),V(x
